@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mis Gastos</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --text: #1c1f24;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --accent: #2f6fed;
+    --danger: #d14343;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 16px 64px;
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--text);
+    background: var(--bg);
+  }
+  main { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .subtitle { color: var(--muted); margin: 0 0 24px; font-size: 14px; }
+  section {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 18px;
+  }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 14px; }
+  form { display: grid; grid-template-columns: 1.4fr 1fr 1fr 0.9fr auto; gap: 10px; align-items: end; }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  input, select, button {
+    font: inherit;
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    color: inherit;
+  }
+  input:focus, select:focus { outline: 2px solid rgba(47, 111, 237, 0.25); border-color: var(--accent); }
+  button {
+    cursor: pointer;
+    border: 1px solid transparent;
+    background: var(--accent);
+    color: #fff;
+    white-space: nowrap;
+    font-weight: 600;
+  }
+  button:hover { filter: brightness(1.06); }
+  button.ghost { background: #fff; color: var(--text); border-color: var(--line); font-weight: 500; }
+  .totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .total { border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+  .total span { display: block; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .total strong { display: block; font-size: 24px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-bottom: 14px; }
+  .toolbar > div { flex: 1 1 150px; }
+  .toolbar .actions { flex: 0 0 auto; display: flex; gap: 8px; }
+  .toolbar .actions button { width: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; }
+  td.amount, th.amount { text-align: right; font-variant-numeric: tabular-nums; }
+  tbody tr:last-child td { border-bottom: none; }
+  .row-delete {
+    width: auto;
+    padding: 4px 9px;
+    background: #fff;
+    color: var(--danger);
+    border-color: var(--line);
+    font-size: 13px;
+  }
+  .breakdown { display: grid; gap: 8px; }
+  .bar-row { display: grid; grid-template-columns: 130px 1fr 90px; gap: 10px; align-items: center; font-size: 14px; }
+  .bar { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--accent); }
+  .bar-row .value { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .empty { color: var(--muted); font-size: 14px; margin: 0; }
+  @media (max-width: 720px) {
+    form { grid-template-columns: 1fr 1fr; }
+    .totals { grid-template-columns: 1fr; }
+    .bar-row { grid-template-columns: 100px 1fr 80px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mis Gastos</h1>
+  <p class="subtitle">Registro local de gastos diarios, semanales y mensuales. Los datos se guardan en este navegador.</p>
+
+  <section>
+    <h2>Nuevo gasto</h2>
+    <form id="expense-form" autocomplete="off">
+      <div>
+        <label for="description">Descripción</label>
+        <input id="description" name="description" type="text" placeholder="Café, transporte…" required>
+      </div>
+      <div>
+        <label for="amount">Monto</label>
+        <input id="amount" name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required>
+      </div>
+      <div>
+        <label for="category">Categoría</label>
+        <select id="category" name="category">
+          <option>Comida</option>
+          <option>Transporte</option>
+          <option>Hogar</option>
+          <option>Salud</option>
+          <option>Ocio</option>
+          <option>Otros</option>
+        </select>
+      </div>
+      <div>
+        <label for="date">Fecha</label>
+        <input id="date" name="date" type="date" required>
+      </div>
+      <button type="submit">Agregar</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Resumen</h2>
+    <div class="totals">
+      <div class="total"><span>Hoy</span><strong id="total-day">—</strong></div>
+      <div class="total"><span>Esta semana</span><strong id="total-week">—</strong></div>
+      <div class="total"><span>Este mes</span><strong id="total-month">—</strong></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Movimientos</h2>
+    <div class="toolbar">
+      <div>
+        <label for="filter-period">Periodo</label>
+        <select id="filter-period">
+          <option value="day">Hoy</option>
+          <option value="week">Esta semana</option>
+          <option value="month" selected>Este mes</option>
+          <option value="all">Todo</option>
+        </select>
+      </div>
+      <div>
+        <label for="filter-category">Categoría</label>
+        <select id="filter-category"><option value="all">Todas</option></select>
+      </div>
+      <div class="actions">
+        <button type="button" class="ghost" id="export">Exportar JSON</button>
+        <button type="button" class="ghost" id="import">Importar JSON</button>
+      </div>
+    </div>
+    <input type="file" id="import-file" accept="application/json,.json" hidden>
+    <table>
+      <thead>
+        <tr>
+          <th>Fecha</th>
+          <th>Descripción</th>
+          <th>Categoría</th>
+          <th class="amount">Monto</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="empty" id="empty" hidden>Sin gastos en este periodo.</p>
+  </section>
+
+  <section>
+    <h2>Por categoría (periodo seleccionado)</h2>
+    <div class="breakdown" id="breakdown"></div>
+    <p class="empty" id="breakdown-empty" hidden>Nada que mostrar todavía.</p>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var STORAGE_KEY = 'mis-gastos:v1';
+  var money = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
+  var dateLabel = new Intl.DateTimeFormat('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
+
+  var form = document.getElementById('expense-form');
+  var dateInput = document.getElementById('date');
+  var periodFilter = document.getElementById('filter-period');
+  var categoryFilter = document.getElementById('filter-category');
+  var rowsBody = document.getElementById('rows');
+  var emptyNote = document.getElementById('empty');
+  var breakdownList = document.getElementById('breakdown');
+  var breakdownEmpty = document.getElementById('breakdown-empty');
+  var importFile = document.getElementById('import-file');
+
+  var expenses = load();
+
+  function load() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      return Array.isArray(raw) ? raw.filter(isValid).map(normalize) : [];
+    } catch (err) {
+      return [];
+    }
+  }
+
+  function save() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(expenses));
+  }
+
+  function isValid(item) {
+    return item && typeof item === 'object' &&
+      typeof item.description === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(String(item.date)) &&
+      isFinite(Number(item.amount)) && Number(item.amount) > 0;
+  }
+
+  function normalize(item) {
+    return {
+      id: String(item.id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 8))),
+      description: item.description.trim(),
+      amount: Math.round(Number(item.amount) * 100) / 100,
+      category: String(item.category || 'Otros'),
+      date: item.date
+    };
+  }
+
+  function toISODate(date) {
+    var pad = function (n) { return String(n).padStart(2, '0'); };
+    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
+  }
+
+  function startOfWeek(date) {
+    var d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    var offset = (d.getDay() + 6) % 7; // semana inicia el lunes
+    d.setDate(d.getDate() - offset);
+    return d;
+  }
+
+  function inPeriod(expense, period, today) {
+    if (period === 'all') return true;
+    if (period === 'day') return expense.date === toISODate(today);
+    if (period === 'month') return expense.date.slice(0, 7) === toISODate(today).slice(0, 7);
+    var from = toISODate(startOfWeek(today));
+    var to = toISODate(new Date(startOfWeek(today).getTime() + 6 * 86400000));
+    return expense.date >= from && expense.date <= to;
+  }
+
+  function sum(items) {
+    return items.reduce(function (acc, item) { return acc + item.amount; }, 0);
+  }
+
+  function visible() {
+    var today = new Date();
+    var period = periodFilter.value;
+    var category = categoryFilter.value;
+    return expenses.filter(function (expense) {
+      return inPeriod(expense, period, today) && (category === 'all' || expense.category === category);
+    }).sort(function (a, b) {
+      return a.date === b.date ? b.id.localeCompare(a.id) : (a.date < b.date ? 1 : -1);
+    });
+  }
+
+  function renderTotals() {
+    var today = new Date();
+    var totals = { day: 0, week: 0, month: 0 };
+    Object.keys(totals).forEach(function (period) {
+      totals[period] = sum(expenses.filter(function (expense) { return inPeriod(expense, period, today); }));
+      document.getElementById('total-' + period).textContent = money.format(totals[period]);
+    });
+  }
+
+  function renderCategoryOptions() {
+    var current = categoryFilter.value;
+    var categories = expenses.map(function (expense) { return expense.category; })
+      .filter(function (category, index, all) { return all.indexOf(category) === index; })
+      .sort();
+    categoryFilter.innerHTML = '<option value="all">Todas</option>';
+    categories.forEach(function (category) {
+      var option = document.createElement('option');
+      option.value = category;
+      option.textContent = category;
+      categoryFilter.appendChild(option);
+    });
+    categoryFilter.value = categories.indexOf(current) === -1 ? 'all' : current;
+  }
+
+  function renderRows(items) {
+    rowsBody.innerHTML = '';
+    items.forEach(function (expense) {
+      var tr = document.createElement('tr');
+      var parts = expense.date.split('-');
+      var cells = [
+        dateLabel.format(new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))),
+        expense.description,
+        expense.category
+      ];
+      cells.forEach(function (text) {
+        var td = document.createElement('td');
+        td.textContent = text;
+        tr.appendChild(td);
+      });
+      var amountCell = document.createElement('td');
+      amountCell.className = 'amount';
+      amountCell.textContent = money.format(expense.amount);
+      tr.appendChild(amountCell);
+
+      var actionCell = document.createElement('td');
+      actionCell.className = 'amount';
+      var remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'row-delete';
+      remove.textContent = 'Borrar';
+      remove.setAttribute('aria-label', 'Borrar ' + expense.description);
+      remove.addEventListener('click', function () {
+        expenses = expenses.filter(function (item) { return item.id !== expense.id; });
+        save();
+        render();
+      });
+      actionCell.appendChild(remove);
+      tr.appendChild(actionCell);
+      rowsBody.appendChild(tr);
+    });
+    emptyNote.hidden = items.length > 0;
+  }
+
+  function renderBreakdown(items) {
+    var byCategory = {};
+    items.forEach(function (expense) {
+      byCategory[expense.category] = (byCategory[expense.category] || 0) + expense.amount;
+    });
+    var entries = Object.keys(byCategory).map(function (category) {
+      return { category: category, total: byCategory[category] };
+    }).sort(function (a, b) { return b.total - a.total; });
+    var max = entries.length ? entries[0].total : 0;
+
+    breakdownList.innerHTML = '';
+    entries.forEach(function (entry) {
+      var row = document.createElement('div');
+      row.className = 'bar-row';
+
+      var name = document.createElement('div');
+      name.textContent = entry.category;
+
+      var bar = document.createElement('div');
+      bar.className = 'bar';
+      var fill = document.createElement('i');
+      fill.style.width = (max ? (entry.total / max) * 100 : 0) + '%';
+      bar.appendChild(fill);
+
+      var value = document.createElement('div');
+      value.className = 'value';
+      value.textContent = money.format(entry.total);
+
+      row.appendChild(name);
+      row.appendChild(bar);
+      row.appendChild(value);
+      breakdownList.appendChild(row);
+    });
+    breakdownEmpty.hidden = entries.length > 0;
+  }
+
+  function render() {
+    renderCategoryOptions();
+    var items = visible();
+    renderTotals();
+    renderRows(items);
+    renderBreakdown(items);
+  }
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    var candidate = {
+      description: document.getElementById('description').value,
+      amount: document.getElementById('amount').value,
+      category: document.getElementById('category').value,
+      date: dateInput.value
+    };
+    if (!isValid(candidate)) return;
+    expenses.push(normalize(candidate));
+    save();
+    form.reset();
+    dateInput.value = toISODate(new Date());
+    document.getElementById('description').focus();
+    render();
+  });
+
+  periodFilter.addEventListener('change', render);
+  categoryFilter.addEventListener('change', render);
+
+  document.getElementById('export').addEventListener('click', function () {
+    var blob = new Blob([JSON.stringify(expenses, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = 'mis-gastos-' + toISODate(new Date()) + '.json';
+    link.click();
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById('import').addEventListener('click', function () {
+    importFile.click();
+  });
+
+  importFile.addEventListener('change', function () {
+    var file = importFile.files && importFile.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var incoming = JSON.parse(String(reader.result));
+        if (!Array.isArray(incoming)) return;
+        var known = {};
+        expenses.forEach(function (expense) { known[expense.id] = true; });
+        incoming.filter(isValid).map(normalize).forEach(function (expense) {
+          if (!known[expense.id]) {
+            known[expense.id] = true;
+            expenses.push(expense);
+          }
+        });
+        save();
+        render();
+      } catch (err) {
+        /* archivo inválido: se ignora */
+      }
+      importFile.value = '';
+    };
+    reader.readAsText(file);
+  });
+
+  dateInput.value = toISODate(new Date());
+  render();
+})();
+</script>
+</body>
+</html>
